@@ -1,0 +1,6 @@
+flask==3.0.0
+tensorflow==2.19.0
+pillow
+numpy
+requests
+gunicorn

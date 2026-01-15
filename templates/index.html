@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Klasifikasi Kerusakan Jalan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 min-h-screen text-slate-100">
+  <div class="max-w-5xl mx-auto py-10 px-4">
+    <h1 class="text-3xl md:text-4xl font-bold mb-2 text-center">
+      Klasifikasi Kerusakan Jalan
+    </h1>
+    <p class="text-slate-300 text-center mb-8">
+      
+    </p>
+
+    <div class="grid md:grid-cols-2 gap-6">
+      <!-- PANEL INPUT -->
+      <div class="space-y-6">
+        <!-- Upload Gambar -->
+        <div class="bg-slate-800/70 rounded-2xl p-4 shadow">
+          <h2 class="text-lg font-semibold mb-2">1. Upload Gambar</h2>
+          <p class="text-sm text-slate-400 mb-2">
+            Pilih file gambar dari perangkat kamu.
+          </p>
+          <input
+            id="image-input"
+            type="file"
+            accept="image/*"
+            class="block w-full text-sm text-slate-200 
+                   file:mr-4 file:py-2 file:px-4
+                   file:rounded-full file:border-0
+                   file:text-sm file:font-semibold
+                   file:bg-sky-500 file:text-white
+                   hover:file:bg-sky-600"
+          />
+        </div>
+
+        <!-- URL Gambar -->
+        <div class="bg-slate-800/70 rounded-2xl p-4 shadow">
+          <h2 class="text-lg font-semibold mb-2">2. URL Gambar</h2>
+          <p class="text-sm text-slate-400 mb-2">
+            Atau masukkan link gambar (https://...).
+          </p>
+          <input
+            id="image-url"
+            type="url"
+            placeholder="https://contoh.com/gambar.jpg"
+            class="w-full px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-700 
+                   text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+          />
+        </div>
+
+        <!-- Kamera -->
+        <div class="bg-slate-800/70 rounded-2xl p-4 shadow">
+          <h2 class="text-lg font-semibold mb-2">3. Kamera</h2>
+          <p class="text-sm text-slate-400 mb-3">
+            Ambil foto langsung menggunakan kamera.
+          </p>
+
+          <div class="space-y-3">
+            <div class="flex flex-wrap gap-2">
+              <button
+                id="start-camera"
+                type="button"
+                class="px-3 py-2 rounded-xl bg-sky-500 text-sm font-semibold hover:bg-sky-600"
+              >
+                Nyalakan Kamera
+              </button>
+              <button
+                id="capture-photo"
+                type="button"
+                class="px-3 py-2 rounded-xl bg-emerald-500 text-sm font-semibold hover:bg-emerald-600 disabled:opacity-40"
+                disabled
+              >
+                Ambil Gambar
+              </button>
+            </div>
+
+            <div class="relative aspect-video bg-slate-900/60 rounded-xl overflow-hidden">
+              <video
+                id="camera-video"
+                autoplay
+                playsinline
+                class="w-full h-full object-cover hidden"
+              ></video>
+              <div
+                id="camera-placeholder"
+                class="absolute inset-0 flex items-center justify-center text-slate-500 text-sm"
+              >
+                Kamera belum aktif
+              </div>
+            </div>
+
+            <p class="text-xs text-slate-500">
+              Gambar dari kamera akan otomatis dipakai sebagai input jika kamu
+              menekan <span class="font-semibold">"Ambil Gambar"</span>.
+            </p>
+          </div>
+
+          <!-- Canvas dan hidden input untuk base64 -->
+          <canvas id="capture-canvas" class="hidden"></canvas>
+          <input type="hidden" id="image-data" />
+        </div>
+
+        <!-- Tombol Prediksi -->
+        <div class="bg-slate-800/70 rounded-2xl p-4 shadow flex items-center justify-between">
+          <div>
+            <p class="text-sm text-slate-400">
+              Pilih salah satu metode di atas, lalu klik <b>Prediksi</b>.
+            </p>
+          </div>
+          <button
+            id="predict-btn"
+            class="px-4 py-2 rounded-xl bg-amber-500 text-sm font-semibold hover:bg-amber-600"
+          >
+            Prediksi
+          </button>
+        </div>
+      </div>
+
+      <!-- PANEL PREVIEW + HASIL -->
+      <div class="space-y-4">
+        <!-- Preview Gambar -->
+        <div class="bg-slate-800/70 rounded-2xl p-4 shadow">
+          <h2 class="text-lg font-semibold mb-2">Preview Gambar</h2>
+          <div
+            class="aspect-video rounded-xl bg-slate-900/70 flex items-center justify-center overflow-hidden"
+          >
+            <img
+              id="preview-image"
+              alt="Preview"
+              class="max-h-full max-w-full object-contain hidden"
+            />
+            <span
+              id="preview-placeholder"
+              class="text-slate-500 text-sm"
+            >
+              Belum ada gambar yang dipilih.
+            </span>
+          </div>
+        </div>
+
+        <!-- Hasil Prediksi -->
+        <div class="bg-slate-800/70 rounded-2xl p-4 shadow">
+          <h2 class="text-lg font-semibold mb-3">Hasil Prediksi</h2>
+          <div id="result" class="text-sm text-slate-300">
+            <p class="text-slate-500 text-sm">
+              Hasil klasifikasi akan muncul di sini setelah kamu klik Prediksi.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const imageInput = document.getElementById("image-input");
+    const imageUrlInput = document.getElementById("image-url");
+    const imageDataInput = document.getElementById("image-data");
+    const previewImage = document.getElementById("preview-image");
+    const previewPlaceholder = document.getElementById("preview-placeholder");
+    const predictBtn = document.getElementById("predict-btn");
+    const resultDiv = document.getElementById("result");
+
+    const startCameraBtn = document.getElementById("start-camera");
+    const capturePhotoBtn = document.getElementById("capture-photo");
+    const videoEl = document.getElementById("camera-video");
+    const cameraPlaceholder = document.getElementById("camera-placeholder");
+    const canvasEl = document.getElementById("capture-canvas");
+
+    let stream = null;
+
+    // Helper: set preview dari data URL
+    function setPreviewImage(dataUrl) {
+      previewImage.src = dataUrl;
+      previewImage.classList.remove("hidden");
+      previewPlaceholder.classList.add("hidden");
+    }
+
+    // Upload file -> preview
+    imageInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        setPreviewImage(ev.target.result);
+        // reset input lain
+        imageUrlInput.value = "";
+        imageDataInput.value = "";
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // URL -> preview
+    imageUrlInput.addEventListener("input", () => {
+      const url = imageUrlInput.value.trim();
+      if (url) {
+        setPreviewImage(url);
+        // reset input lain
+        imageInput.value = "";
+        imageDataInput.value = "";
+      }
+    });
+
+    // Nyalakan kamera
+    startCameraBtn.addEventListener("click", async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        videoEl.srcObject = stream;
+        videoEl.classList.remove("hidden");
+        cameraPlaceholder.classList.add("hidden");
+        capturePhotoBtn.disabled = false;
+      } catch (err) {
+        alert("Tidak dapat mengakses kamera: " + err.message);
+      }
+    });
+
+    // Ambil foto dari kamera -> canvas -> base64 -> hidden input -> preview
+    capturePhotoBtn.addEventListener("click", () => {
+      if (!stream) return;
+
+      const videoTrack = stream.getVideoTracks()[0];
+      const settings = videoTrack.getSettings();
+      const width = settings.width || 640;
+      const height = settings.height || 480;
+
+      canvasEl.width = width;
+      canvasEl.height = height;
+      const ctx = canvasEl.getContext("2d");
+      ctx.drawImage(videoEl, 0, 0, width, height);
+
+      const dataUrl = canvasEl.toDataURL("image/png");
+      imageDataInput.value = dataUrl;
+
+      setPreviewImage(dataUrl);
+
+      // reset input lain
+      imageInput.value = "";
+      imageUrlInput.value = "";
+    });
+
+    // Tombol Prediksi
+    predictBtn.addEventListener("click", async () => {
+      resultDiv.innerHTML =
+        '<p class="text-slate-400 text-sm">Memproses...</p>';
+
+      const formData = new FormData();
+
+      const file = imageInput.files[0];
+      const url = imageUrlInput.value.trim();
+      const camData = imageDataInput.value.trim();
+
+      // Prioritas: file > URL > kamera
+      if (file) {
+        formData.append("image", file);
+      } else if (url) {
+        formData.append("image_url", url);
+      } else if (camData) {
+        formData.append("image_data", camData);
+      } else {
+        resultDiv.innerHTML =
+          '<p class="text-red-400 text-sm">Silakan pilih gambar dulu (upload, URL, atau kamera).</p>';
+        return;
+      }
+
+      try {
+        const resp = await fetch("/predict", {
+          method: "POST",
+          body: formData,
+        });
+
+        const data = await resp.json();
+
+        if (!resp.ok || !data.success) {
+          const errMsg = data.error || "Terjadi kesalahan saat prediksi.";
+          resultDiv.innerHTML =
+            '<p class="text-red-400 text-sm">' +
+            errMsg +
+            "</p>";
+          return;
+        }
+
+        const cls = data.predicted_class;
+        const probs = data.probabilities || {};
+        const source = data.source || "-";
+
+        const classOrder = ["good", "poor", "satisfactory", "very_poor"];
+        let probsHtml = "";
+
+        classOrder.forEach((name) => {
+          if (probs[name] !== undefined) {
+            const p = (probs[name] * 100).toFixed(2);
+            probsHtml += `
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="font-mono">${name}</span>
+                <span class="font-semibold">${p}%</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-700 overflow-hidden mb-2">
+                <div class="h-full bg-emerald-500" style="width: ${p}%"></div>
+              </div>
+            `;
+          }
+        });
+
+        resultDiv.innerHTML = `
+          <div class="space-y-3">
+            <div>
+              <p class="text-xs uppercase text-slate-400 tracking-wide">Prediksi Kelas</p>
+              <p class="text-2xl font-bold mt-1">${cls}</p>
+              <p class="text-xs text-slate-500 mt-1">
+                Sumber gambar: <span class="font-mono">${source}</span>
+              </p>
+            </div>
+            <div>
+              <p class="text-xs uppercase text-slate-400 tracking-wide mb-2">Probabilitas</p>
+              ${probsHtml || '<p class="text-slate-500 text-xs">Probabilitas tidak tersedia.</p>'}
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        console.error(err);
+        resultDiv.innerHTML =
+          '<p class="text-red-400 text-sm">Error: ' +
+          err.message +
+          "</p>";
+      }
+    });
+  </script>
+</body>
+</html>
