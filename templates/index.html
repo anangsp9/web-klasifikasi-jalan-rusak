@@ -209,7 +209,12 @@
     // Nyalakan kamera
     startCameraBtn.addEventListener("click", async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream = await navigator.mediaDevices.getUserMedia({
+  video: {
+    facingMode: { ideal: "environment" }
+  }
+});
+
         videoEl.srcObject = stream;
         videoEl.classList.remove("hidden");
         cameraPlaceholder.classList.add("hidden");
@@ -225,15 +230,29 @@
 
       const videoTrack = stream.getVideoTracks()[0];
       const settings = videoTrack.getSettings();
-      const width = settings.width || 640;
-      const height = settings.height || 480;
+      const MAX_WIDTH = 640;
+const MAX_HEIGHT = 480;
+
+let width = settings.width || 640;
+let height = settings.height || 480;
+
+if (width > MAX_WIDTH) {
+  height = height * (MAX_WIDTH / width);
+  width = MAX_WIDTH;
+}
+
+if (height > MAX_HEIGHT) {
+  width = width * (MAX_HEIGHT / height);
+  height = MAX_HEIGHT;
+}
+
 
       canvasEl.width = width;
       canvasEl.height = height;
       const ctx = canvasEl.getContext("2d");
       ctx.drawImage(videoEl, 0, 0, width, height);
 
-      const dataUrl = canvasEl.toDataURL("image/png");
+      const dataUrl = canvasEl.toDataURL("image/jpeg", 0.7);
       imageDataInput.value = dataUrl;
 
       setPreviewImage(dataUrl);
